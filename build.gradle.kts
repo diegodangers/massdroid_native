@@ -11,9 +11,7 @@ plugins {
 // Redirect build output to a local filesystem ONLY when explicitly requested
 // (source may live on a remote/NFS mount). Default to the STANDARD Gradle layout
 // so F-Droid's `fdroid build` (which sets no property) finds the APK where it
-// expects it; redirecting by default broke the F-Droid build (it looked for the
-// APK under build/ but everything went to ~/massdroid-native-build). The dev
-// build-install.sh passes -PmassdroidBuildRoot to keep using the local mount.
+// expects it. Developers can use -PmassdroidBuildRoot for a local build path.
 val configuredBuildRoot = providers.gradleProperty("massdroidBuildRoot").orNull
     ?: System.getenv("MASSDROID_BUILD_ROOT")
 if (configuredBuildRoot != null) {

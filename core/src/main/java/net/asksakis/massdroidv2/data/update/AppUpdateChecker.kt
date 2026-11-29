@@ -37,7 +37,7 @@ class AppUpdateChecker @Inject constructor(
         private const val KEY_LAST_CHECK = "last_check_ms"
         private const val CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000L
         private const val GITHUB_RELEASES_URL =
-            "https://api.github.com/repos/sfortis/massdroid_native/releases"
+            "https://api.github.com/repos/diegodangers/massdroid_native/releases"
     }
 
     data class UpdateInfo(

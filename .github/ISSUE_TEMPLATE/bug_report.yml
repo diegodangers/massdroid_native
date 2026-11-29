@@ -10,7 +10,6 @@ body:
     id: app-version
     attributes:
       label: App version
-      description: Settings > Diagnostics shows it.
       placeholder: 2.43.0
     validations:
       required: true
@@ -22,33 +21,20 @@ body:
         - GitHub release
         - F-Droid
         - Google Play
-        - GitHub dev build
-    validations:
-      required: true
-  - type: dropdown
-    id: where
-    attributes:
-      label: Where it happens
-      multiple: true
-      options:
-        - Phone
-        - Android TV
-        - Android Auto
-        - Android Automotive (car)
+        - GitHub Actions artifact
     validations:
       required: true
   - type: input
     id: device
     attributes:
       label: Device and Android version
-      placeholder: Pixel 8, Android 16
+      placeholder: NVIDIA Shield TV, Android 11
     validations:
       required: true
   - type: input
     id: server-version
     attributes:
       label: Music Assistant server version
-      description: Settings > Diagnostics shows it while the app is connected.
       placeholder: 2.10.8
     validations:
       required: true
@@ -76,9 +62,7 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: >-
-        On the phone, turn on Settings > Diagnostics > Keep a log, reproduce the problem,
-        then tap Share logs on the same screen and attach the zip here.
+      description: If available, attach a relevant ADB log from the TV.
   - type: textarea
     id: screenshots
     attributes:

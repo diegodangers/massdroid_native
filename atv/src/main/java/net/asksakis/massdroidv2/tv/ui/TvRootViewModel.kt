@@ -15,6 +15,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import net.asksakis.massdroidv2.data.websocket.ConnectionState
 import net.asksakis.massdroidv2.data.websocket.MaWebSocketClient
+import net.asksakis.massdroidv2.domain.repository.PlayerRepository
 import net.asksakis.massdroidv2.domain.repository.SettingsRepository
 import javax.inject.Inject
 
@@ -35,7 +36,10 @@ import javax.inject.Inject
 class TvRootViewModel @Inject constructor(
     private val wsClient: MaWebSocketClient,
     private val settingsRepository: SettingsRepository,
+    playerRepository: PlayerRepository,
 ) : ViewModel() {
+
+    val selectedPlayer = playerRepository.selectedPlayer
 
     val connectionState: StateFlow<ConnectionState> = wsClient.connectionState
 

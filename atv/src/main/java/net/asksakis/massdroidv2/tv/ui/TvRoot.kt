@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +64,8 @@ import androidx.navigation.navArgument
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import net.asksakis.massdroidv2.data.websocket.ConnectionState
 
 /** Routes that show the mini player bar (browsing surfaces; never under the full player). */
@@ -95,6 +98,21 @@ fun TvRoot(
             val nav = rememberNavController()
             val backStackEntry by nav.currentBackStackEntryAsState()
             val route = backStackEntry?.destination?.route
+            var startupViewHandled by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(route, connected, startupViewHandled) {
+                if (route == null || startupViewHandled) return@LaunchedEffect
+                if (route != "home") {
+                    startupViewHandled = true
+                } else if (connected) {
+                    val player = withTimeoutOrNull(6_000) {
+                        viewModel.selectedPlayer.first { it != null }
+                    }
+                    startupViewHandled = true
+                    if (player != null && nav.currentDestination?.route == "home") {
+                        nav.navigate("nowplaying/${Uri.encode(player.playerId)}")
+                    }
+                }
+            }
             val miniPlayerVisible = route in MINI_PLAYER_ROUTES || route?.startsWith("artist/") == true
             val miniPlayerFocus = remember { FocusRequester() }
             // True while the mini player bar holds the cursor: it owns BACK and the D-pad then,
@@ -213,7 +231,7 @@ fun TvRoot(
                 modifier = Modifier.align(Alignment.BottomCenter)
             ) {
                 TvMiniPlayer(
-                    onOpenPlayer = { playerId -> nav.navigate("nowplaying/$playerId") },
+                    onOpenPlayer = { playerId -> nav.navigate("nowplaying/${Uri.encode(playerId)}") },
                     entrySignal = miniPlayerEntry,
                     entryFocus = miniPlayerFocus,
                     onExitToContent = restoreContentFocus,

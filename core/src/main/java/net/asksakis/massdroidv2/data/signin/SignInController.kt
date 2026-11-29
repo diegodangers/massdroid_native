@@ -145,6 +145,18 @@ class SignInController private constructor(
         return true
     }
 
+    /** Signs in with a Music Assistant access token pasted into the form. */
+    fun loginWithToken(server: ChosenServer, input: String): Boolean {
+        val token = input.trim()
+        if (token.isEmpty()) {
+            formError.value = "Enter your Music Assistant access token."
+            return false
+        }
+        formError.value = null
+        session.continueWithToken(server.url, token, (server.check as? ServerCheck.Found)?.serverId)
+        return true
+    }
+
     /** Forgets a server used before from the list; see [SignInSession.forget]. */
     fun forget(row: ServerRow) {
         if (row.canForget) session.forget(row.url)

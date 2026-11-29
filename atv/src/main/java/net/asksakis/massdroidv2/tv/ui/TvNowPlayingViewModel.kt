@@ -9,6 +9,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -38,11 +39,13 @@ import net.asksakis.massdroidv2.data.websocket.ConnectionState
 import net.asksakis.massdroidv2.data.websocket.MaWebSocketClient
 import net.asksakis.massdroidv2.domain.model.PlaybackState
 import net.asksakis.massdroidv2.domain.model.Player
+import net.asksakis.massdroidv2.domain.model.PartyJoinLink
 import net.asksakis.massdroidv2.playback.OfflinePlayPausePolicy
 import net.asksakis.massdroidv2.domain.model.QueueState
 import net.asksakis.massdroidv2.domain.model.RepeatMode
 import net.asksakis.massdroidv2.domain.model.Track
 import net.asksakis.massdroidv2.domain.repository.MusicRepository
+import net.asksakis.massdroidv2.domain.repository.PartyRepository
 import net.asksakis.massdroidv2.domain.repository.PlayerRepository
 import javax.inject.Inject
 
@@ -66,9 +69,45 @@ class TvNowPlayingViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     wsClient: MaWebSocketClient,
     sendspinManager: SendspinManager,
+    private val partyRepository: PartyRepository,
 ) : ViewModel() {
 
     private val playerId: String = checkNotNull(savedStateHandle["playerId"])
+
+    private val partyModeEnabled = MutableStateFlow(false)
+    val partyMode = partyModeEnabled.asStateFlow()
+
+    val partyInvite: StateFlow<TvPartyInvite> = combine(
+        partyModeEnabled, wsClient.connectionState, ::Pair
+    ).transformLatest { (enabled, connection) ->
+        when {
+            !enabled -> emit(TvPartyInvite.Loading)
+            connection !is ConnectionState.Connected -> emit(TvPartyInvite.Message("Waiting for Music Assistant"))
+            else -> {
+                emit(TvPartyInvite.Loading)
+                // Query the invite directly because provider listings can be incomplete.
+                // party/url returns a URL without an expiry timestamp. The server reuses its
+                // current code until it expires, so recheck only while the invite is visible.
+                while (true) {
+                    val invite = try {
+                        partyRepository.joinLink()?.let { TvPartyInvite.Ready(it) }
+                            ?: TvPartyInvite.Message("Guest access is off in Music Assistant")
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        TvPartyInvite.Message("Couldn't load the guest code. Retrying…")
+                    }
+                    emit(invite)
+                    delay(30_000)
+                }
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), TvPartyInvite.Loading)
+
+    fun togglePartyMode() {
+        partyModeEnabled.value = !partyModeEnabled.value
+    }
+
 
     /**
      * This screen's player. The player list empties while MA is down, which blanked the
@@ -333,4 +372,14 @@ sealed interface TvLyrics {
     data class Ready(val content: LyricsProvider.LyricsContent) : TvLyrics
     data object None : TvLyrics
     data object Failed : TvLyrics
+}
+
+
+sealed interface TvPartyInvite {
+    data object Loading : TvPartyInvite
+    data class Message(val text: String) : TvPartyInvite
+    class Ready(val link: PartyJoinLink) : TvPartyInvite {
+        override fun equals(other: Any?): Boolean = other is Ready && link == other.link
+        override fun hashCode(): Int = link.hashCode()
+    }
 }

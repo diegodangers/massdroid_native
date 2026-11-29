@@ -1,15 +1,10 @@
-# Permissions
-
-MassDroid requests permissions at runtime when needed. Proximity-related permissions are requested only when you enable Follow Me.
+# Android TV permissions
 
 | Permission | Why |
 |---|---|
-| Internet | Connect to your Music Assistant server |
-| Foreground Service (Media Playback) | Keep media controls and playback active in the background |
-| Foreground Service (Connected Device) | BLE scanning for proximity room detection |
-| Bluetooth Scan / Connect | Discover nearby BLE devices for room fingerprinting |
-| Fine Location | Required by Android for BLE scanning |
-| Activity Recognition | Step detector for motion-gated proximity scanning |
-| Post Notifications | Show playback controls, proximity room alerts, and update prompts |
-| Wake Lock | Keep Sendspin audio streaming while screen is off |
-| Battery Optimization Exemption | Reliable background playback and proximity detection |
+| Internet | Connect to Music Assistant and fetch artwork and metadata |
+| Network and Wi-Fi state | Discover Music Assistant and react to connection changes |
+| Foreground service and media playback | Keep playback and media controls active in the background |
+| Notifications | Show playback and media controls on Android 13 and later |
+| Wake lock | Keep Sendspin audio streaming if the screen turns off |
+| Install packages | Offer GitHub release APK updates in the GitHub flavor |
