@@ -1,47 +1,19 @@
-# Contributing to MassDroid
+# Building MassDroid for Android TV
 
-Thanks for helping. This page explains how to get a change into MassDroid with as little back and forth as possible.
+Use JDK 17 or later (CI uses 21), Android SDK Platform 36, NDK 27.3.13750724, and CMake 3.22.1. Set `ANDROID_HOME` or use an Android Studio-generated `local.properties` pointing to your SDK.
 
-## Branches
+Build a sideload test APK and run the shared tests:
 
-All development happens on the `dev` branch. Fork the repository, create your branch from `dev`, and open your pull request against `dev`.
-
-The `main` branch only receives releases. GitHub opens a pull request against `main` by default, so change the base branch to `dev` before you create it.
-
-## Building
-
-The project needs Java 17 or newer (CI uses 21), the Android SDK and NDK 27.3, because the `:core` module builds native code. The phone app is the `:app` module and the Android TV app is the `:atv` module. Both depend on `:core`.
-
-## Before Opening a Pull Request
-
-Run these from the repository root and make sure they pass:
-
-```bash
-./gradlew detekt
-./gradlew :core:testDebugUnitTest
+```sh
+./gradlew :atv:assembleGithubDebug :core:testDebugUnitTest
 ```
 
-Then build the app you changed:
+From PowerShell, invoke the same pinned wrapper:
 
-```bash
-./gradlew :app:assembleGithubDebug   # phone
-./gradlew :atv:assembleGithubDebug   # Android TV
+```powershell
+java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain :atv:assembleGithubDebug :core:testDebugUnitTest
 ```
 
-CI runs the same checks, plus Android Lint on every module. The full list of tasks is in `.github/workflows/build.yml`.
+The APK is written to `atv/build/outputs/apk/github/debug/massdroid-tv-<version>-githubDebug.apk`. The debug application ID is `net.asksakis.massdroidv2.tv.debug`. The APK supports Android 8.0 and later on arm64-v8a, armeabi-v7a, and x86_64.
 
-## Pull Request Description
-
-Say what the change does and why. Then say what you tested it on: the device or emulator, its Android version, and the Music Assistant server version.
-
-## Release Notes
-
-Add one short bullet to `WHATSNEW.md` under `### Added`, `### Improved` or `### Fixed`. The app shows this file to users after an update, and it is also the release page text, so describe what the user gets, not how it works. For example, write "Android TV: smoother, more reliable mini player." and not a list of the classes you changed.
-
-## Dependencies, Permissions and Network Hosts
-
-Open an issue and ask first before you add a library, an Android permission, or a connection to a new network host. The F-Droid build must stay free of non-free libraries, such as Google Play services, Firebase or any analytics or crash reporting SDK, and a new permission or network host has to be listed in the app's F-Droid description (`app/fastlane/metadata/android/en-US/full_description.txt` for the phone, `atv/fastlane/metadata/android/en-US/full_description.txt` for Android TV).
-
-## Scope
-
-Keep one feature or one fix per pull request. Smaller pull requests are reviewed and merged sooner.
+For release APKs, use `:atv:assembleGithubRelease` or `:atv:assembleFdroidRelease`. Check the [build and signing guide](steering/android-tv/build-and-signing.md) before signing or installing. Describe user-facing changes in [WHATSNEW.md](WHATSNEW.md) for the GitHub release notes.

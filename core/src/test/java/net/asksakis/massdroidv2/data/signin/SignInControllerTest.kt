@@ -94,6 +94,26 @@ class SignInControllerTest {
     }
 
     @Test
+    fun `blank access token is rejected without connecting`() = runTest {
+        val controller = controller()
+
+        assertThat(controller.loginWithToken(server, "  ")).isFalse()
+        runCurrent()
+
+        assertThat(controller.error.value).isEqualTo("Enter your Music Assistant access token.")
+        verify(exactly = 0) { session.continueWithToken(any(), any(), any()) }
+    }
+
+    @Test
+    fun `pasted access token is trimmed and bound to the checked server`() = runTest {
+        val controller = controller()
+
+        assertThat(controller.loginWithToken(server, "  tv-token  ")).isTrue()
+
+        verify { session.continueWithToken(homeUrl, "tv-token", "home") }
+    }
+
+    @Test
     fun `a password with spaces at either end is sent exactly as typed`() = runTest {
         val controller = controller()
 

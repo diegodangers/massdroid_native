@@ -27,7 +27,6 @@ android {
         applicationId = "net.asksakis.massdroidv2.tv"
         minSdk = 26
         targetSdk = 35
-        // Versioned in lockstep with the phone app so the TV APK in a release matches the tag.
         versionCode = 50
         versionName = "2.44.0"
 
@@ -61,23 +60,21 @@ android {
         }
         release {
             // R8 drops the unused code (most of material-icons-extended, and the self-updater in
-            // the play and fdroid flavors) and stays reproducible for F-Droid, as the phone app is.
+            // the play and fdroid flavors) and stays reproducible for F-Droid.
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Unsigned when no keystore is configured, as in the phone app: F-Droid builds the
-            // fdroid flavor without our key, after deleting the signingConfigs block above.
+            // F-Droid can build without the release key.
             signingConfig = signingConfigs.findByName("release")?.takeIf { it.storeFile != null }
             // Reproducible build: keep the commit hash out of the manifest.
             vcsInfo.include = false
         }
     }
 
-    // The same reproducible-build settings as the phone app: no AGP dependency metadata block,
-    // which F-Droid's scanner flags, and no generated baseline profile, whose ordering differs
-    // between build hosts.
+    // Keep F-Droid builds reproducible by excluding AGP dependency metadata and generated
+    // baseline profiles, whose ordering differs between build hosts.
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
@@ -91,8 +88,8 @@ android {
     // github = the GitHub release APK, with the in-app updater. fdroid = the F-Droid build: the
     // updater is switched off and its install permission removed (src/fdroid/AndroidManifest.xml),
     // because F-Droid updates the app through its own repository. play = the Google Play build: no
-    // updater and no install permission either (src/play/AndroidManifest.xml), published under the
-    // phone app's package (see androidComponents below).
+    // updater or install permission (src/play/AndroidManifest.xml). It uses the original
+    // Play listing package (see androidComponents below).
     flavorDimensions += "distribution"
     productFlavors {
         create("github") {
@@ -152,11 +149,8 @@ android {
     }
 }
 
-// On Google Play the TV app ships in the phone app's listing, on the dedicated Android TV track, so
-// the play build takes the phone's package and a versionCode of 2_000_000 + N that no phone or
-// automotive bundle uses (app/build.gradle.kts). Both are set here rather than in the flavor,
-// because F-Droid reads the package and the version from this file with a regex and must keep
-// seeing the TV package and N. The GitHub and F-Droid builds keep the TV package.
+// Preserve the existing TV Play identity and version offset. F-Droid reads the default
+// package and version from this file, and GitHub uses the same TV package.
 val playTvApplicationId = "net.asksakis.massdroidv2"
 val playTvVersionOffset = 2_000_000
 
@@ -192,6 +186,8 @@ dependencies {
     kapt("com.google.dagger:hilt-compiler:2.52")
     implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
     implementation("androidx.navigation:navigation-compose:2.8.9")
+
+    implementation("com.google.zxing:core:3.5.4")
 
     // Image loading
     implementation("io.coil-kt:coil-compose:2.7.0")

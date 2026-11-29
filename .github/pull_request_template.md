@@ -1,5 +1,3 @@
-<!-- The base branch must be dev, not main. See CONTRIBUTING.md. -->
-
 ## What
 
 <!-- What the change does and why. -->
@@ -10,7 +8,7 @@
 
 ## Checklist
 
-- [ ] The base branch is `dev`
+- [ ] `./gradlew :atv:assembleGithubDebug` passes
 - [ ] `./gradlew detekt` passes
 - [ ] `./gradlew :core:testDebugUnitTest` passes
 - [ ] One user-facing bullet added to `WHATSNEW.md`

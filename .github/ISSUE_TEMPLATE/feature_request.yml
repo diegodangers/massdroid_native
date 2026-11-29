@@ -12,13 +12,3 @@ body:
     id: why
     attributes:
       label: Why, or what problem it solves
-  - type: dropdown
-    id: where
-    attributes:
-      label: Where
-      multiple: true
-      options:
-        - Phone
-        - Android TV
-        - Android Auto
-        - Android Automotive (car)

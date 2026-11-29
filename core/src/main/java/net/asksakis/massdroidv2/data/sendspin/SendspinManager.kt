@@ -38,13 +38,6 @@ class SendspinManager(
     private val audio: SendspinAudioEngine get() = engine
     private var routingChangedCallback: (() -> Unit)? = null
 
-    // Car (AAOS) build: the head unit is the single, sole output - there is no
-    // multi-room grouping/sync scenario in a car. Lock the engine to DIRECT (pure
-    // FIFO) so a spurious group verdict can never swap us into the SYNC engine,
-    // whose getTimestamp-anchored timeline relies on an accurate audio HAL (the
-    // car has no peer to phase-lock to anyway). When true, setInSyncGroup() ignores
-    // the grouped argument.
-    @Volatile private var forceSolo: Boolean = false
     companion object {
         private const val TAG = "SendspinMgr"
         // Native output gain applied on a transient audio-focus loss (nav prompt,
@@ -968,29 +961,16 @@ class SendspinManager(
         client.sendRequestFormat(codec, sampleRate, bitDepth, channels)
     }
 
-    /**
-     * Car build only: permanently lock to the DIRECT (solo) engine. No grouping
-     * exists in a car, and DIRECT (pure FIFO) does not depend on the audio HAL's
-     * getTimestamp timeline, so it plays even where that HAL is unreliable.
-     */
-    fun setForceSolo(enabled: Boolean) {
-        if (forceSolo == enabled) return
-        forceSolo = enabled
-        Log.d(TAG, "forceSolo=$enabled (car: lock DIRECT, never SYNC)")
-        if (enabled) setInSyncGroup(false)
-    }
-
     // Under [lifecycleLock]: a swap releases the outgoing engine, and a stream/start
     // configuring that same engine on the message thread would otherwise leave its
     // codec, producer and output running after the swap.
     fun setInSyncGroup(grouped: Boolean) = synchronized(lifecycleLock) { swapEngineForGroup(grouped) }
 
     private fun swapEngineForGroup(grouped: Boolean) {
-        val effectiveGrouped = grouped && !forceSolo
-        groupedForCodec = effectiveGrouped
+        groupedForCodec = grouped
         if (updatePreferredCodec() && client.state.value in STATE_REPORTING_STATES) sendCurrentState()
-        val target: SendspinAudioEngine = if (effectiveGrouped) syncEngine else directEngine
-        if (!effectiveGrouped && timeSyncJob != null) {
+        val target: SendspinAudioEngine = if (grouped) syncEngine else directEngine
+        if (!grouped && timeSyncJob != null) {
             // DIRECT (solo) is a pure FIFO with no peer to phase-lock to: it never
             // uses the clock (computeLocalPlan anchors locally on serverTs deltas).
             // Stop the periodic time-sync to save CPU + WS traffic while solo;
@@ -1001,7 +981,7 @@ class SendspinManager(
         }
         if (engine === target) {
             // Already on the right engine. Keep the clock wired/running for sync.
-            if (effectiveGrouped) {
+            if (grouped) {
                 audio.clockSynchronizer = clockSynchronizer
                 if (timeSyncJob?.isActive != true && client.state.value != SendspinState.DISCONNECTED) {
                     startTimeSync()

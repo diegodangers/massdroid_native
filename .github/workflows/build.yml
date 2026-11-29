@@ -3,14 +3,16 @@ on:
   push:
     branches:
       - dev
+      - main
     paths-ignore:
       - '*.md'
       - 'screenshots/**'
       - 'internal_docs/**'
       - 'LICENSE'
   pull_request:
+  workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   # Its own job so the APK, which is what anyone pushing is waiting for, is not held up
@@ -28,12 +30,7 @@ jobs:
           cache: 'gradle'
 
       - name: Run Android Lint
-        # Every module, because the app's own report says nothing about :core, where an
-        # API 33 call sat unnoticed under a minSdk of 26. Lint fails the build on any
-        # error by default, which is the point of running it here. The car build of the
-        # app is checked too: its own manifest overlay is what lint reads for that variant,
-        # and an error there went unnoticed until 2026-11-02.
-        run: ./gradlew :app:lintGithubDebug :app:lintAutomotiveDebug :core:lintDebug :atv:lintGithubDebug :auto:lintDebug :automotive:lintDebug :ui-shared:lintDebug -PmassdroidBuildRoot=${{ github.workspace }}/build-output --stacktrace
+        run: ./gradlew :core:lintDebug :atv:lintGithubDebug :ui-shared:lintDebug -PmassdroidBuildRoot=${{ github.workspace }}/build-output --stacktrace
 
       - name: Upload lint reports
         # Kept on failure too, since the report is where the detail is.
@@ -68,44 +65,10 @@ jobs:
           cp ./.ci/debug.keystore $HOME/.android/debug.keystore
 
       - name: Execute APK build
-        # app and atv have github/fdroid flavors; the dev channel ships the github
-        # flavor of both (keeps the in-app updater).
-        run: ./gradlew app:assembleGithubDebug atv:assembleGithubDebug -PmassdroidBuildRoot=${{ github.workspace }}/build-output --stacktrace
+        run: ./gradlew :atv:assembleGithubDebug -PmassdroidBuildRoot=${{ github.workspace }}/build-output --stacktrace
 
       - uses: actions/upload-artifact@v7
         with:
           name: apk-files
-          path: |
-            build-output/app/outputs/apk/**/*.apk
-            build-output/atv/outputs/apk/**/*.apk
-
-      - name: Upload dev APKs to dev-latest release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-        # The APK filename carries the version, so every push used to ADD assets
-        # rather than replace them: dev-latest had accumulated 33 APKs, about a
-        # gigabyte, going back to March, and the newest was not obvious to anyone
-        # opening the page. Anything that is not one of the two APKs just
-        # uploaded is now pruned. This also keeps AppUpdateChecker
-        # honest: it picks the FIRST asset whose name ends in .apk, so a pile of
-        # historic builds is a stale-APK trap if the beta channel ever starts
-        # resolving this release (today its "dev-latest" tag fails to parse as a
-        # version, so it does not get that far).
-        run: |
-          set -euo pipefail
-          gh release create dev-latest --target dev --title "Dev Build (latest)" --notes "Automatically updated debug APKs (phone + Android TV) from the latest dev push." --prerelease 2>/dev/null || true
-          phone=$(ls build-output/app/outputs/apk/github/debug/*.apk)
-          tv=$(ls build-output/atv/outputs/apk/github/debug/*.apk)
-          # Upload BEFORE pruning, so the release is never briefly empty for
-          # anyone downloading while this runs.
-          gh release upload dev-latest "$phone" "$tv" --clobber
-          keep=" $(basename "$phone") $(basename "$tv") "
-          for asset in $(gh release view dev-latest --json assets --jq '.assets[].name'); do
-            case "$keep" in
-              *" $asset "*) continue ;;
-            esac
-            echo "Deleting stale asset $asset"
-            gh release delete-asset dev-latest "$asset" --yes
-          done
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
+          path: build-output/atv/outputs/apk/github/debug/*.apk
+          if-no-files-found: error

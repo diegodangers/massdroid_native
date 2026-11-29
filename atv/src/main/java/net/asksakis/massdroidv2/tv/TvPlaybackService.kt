@@ -29,7 +29,6 @@ import net.asksakis.massdroidv2.data.websocket.MaWebSocketClient
 import net.asksakis.massdroidv2.domain.repository.PlaybackIntentCause
 import net.asksakis.massdroidv2.domain.repository.PlayerRepository
 import net.asksakis.massdroidv2.domain.repository.SettingsRepository
-import net.asksakis.massdroidv2.domain.shortcut.ShortcutActionDispatcher
 import net.asksakis.massdroidv2.playback.SendspinCoordinator
 import net.asksakis.massdroidv2.playback.SendspinMetadata
 import net.asksakis.massdroidv2.tv.ui.TvMainActivity
@@ -54,7 +53,6 @@ class TvPlaybackService : Service() {
     @Inject lateinit var settingsRepository: SettingsRepository
     @Inject lateinit var playerRepository: PlayerRepository
     @Inject lateinit var wsClient: MaWebSocketClient
-    @Inject lateinit var shortcutDispatcher: ShortcutActionDispatcher
     @Inject lateinit var savedCredentialsConnector: net.asksakis.massdroidv2.data.websocket.SavedCredentialsConnector
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -129,7 +127,6 @@ class TvPlaybackService : Service() {
             wsClient = wsClient,
             volumeCoordinator = sendspinVolumeCoordinator,
             noiseConnector = sendspinNoiseConnector,
-            shortcutDispatcher = shortcutDispatcher,
             clientName = "MassDroid TV",
             onConnectionStateChanged = {},
             onTargetChanged = {},

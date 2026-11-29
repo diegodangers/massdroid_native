@@ -312,6 +312,8 @@ private fun ColumnScope.TvSignIn(
     val saved by remember(server) { signIn.savedSignIn(server) }.collectAsStateWithLifecycle(SavedSignIn.NONE)
 
     var showPassword by rememberSaveable { mutableStateOf(false) }
+    var useToken by remember(server.url) { mutableStateOf(false) }
+    var accessToken by remember(server.url) { mutableStateOf("") }
     val shownUsername = typed.username ?: saved.username
     val shownPassword = typed.password ?: saved.password
 
@@ -328,6 +330,7 @@ private fun ColumnScope.TvSignIn(
 
     val continueFocus = remember { FocusRequester() }
     val usernameFocus = remember { FocusRequester() }
+    val tokenFocus = remember { FocusRequester() }
     val connectFocus = remember { FocusRequester() }
     val changeFocus = remember { FocusRequester() }
     val tryAgainFocus = remember { FocusRequester() }
@@ -335,7 +338,9 @@ private fun ColumnScope.TvSignIn(
     val continueName = saved.continueAs
     // One press of OK continues with the saved account when there is one.
     val firstFocus = if (continueName != null) continueFocus else usernameFocus
-    LaunchedEffect(server.url, continueName != null) { runCatching { firstFocus.requestFocus() } }
+    LaunchedEffect(server.url, continueName != null, useToken) {
+        runCatching { (if (useToken) tokenFocus else firstFocus).requestFocus() }
+    }
     // Launched after the one above, so back from the Home Assistant page its button wins.
     LaunchedEffect(focusHomeAssistant, homeAssistant) {
         if (focusHomeAssistant && homeAssistant) {
@@ -361,7 +366,11 @@ private fun ColumnScope.TvSignIn(
     // Guarded here as well as by the button's enabled flag, because the keyboard's Done
     // reaches it without going through the button.
     val connect: () -> Unit = {
-        if (!connecting && signIn.login(server, shownUsername, shownPassword)) onSent()
+        if (!connecting) {
+            val sent = if (useToken) signIn.loginWithToken(server, accessToken)
+                else signIn.login(server, shownUsername, shownPassword)
+            if (sent) onSent()
+        }
     }
 
     Surface(
@@ -441,26 +450,54 @@ private fun ColumnScope.TvSignIn(
         )
         Spacer(Modifier.height(12.dp))
     }
-    TvTextField(
-        "Username", shownUsername, KeyboardType.Text, ImeAction.Next, onImeAction = nextField,
-        focusRequester = usernameFocus,
-        onValueChange = onUsername
-    )
+    val changeMethod = {
+        signIn.clearError()
+        showPassword = false
+        accessToken = ""
+        useToken = !useToken
+    }
+    Button(
+        onClick = changeMethod,
+        enabled = !connecting,
+        modifier = Modifier.pointerClick(enabled = !connecting, onClick = changeMethod)
+    ) { Text(if (useToken) "Use username and password" else "Use access token") }
     Spacer(Modifier.height(12.dp))
-    // Showing the password changes only how it is drawn. The keyboard is always told this is
-    // a password field, so it never learns the password. Done moves the cursor to Connect,
-    // which closes the keyboard so the status line is visible, and starts the login.
-    TvTextField(
-        "Password", shownPassword, KeyboardType.Password, ImeAction.Done,
-        onImeAction = {
-            runCatching { connectFocus.requestFocus() }
-            connect()
-        },
-        masked = !showPassword,
-        onValueChange = onPassword
-    )
+
+    if (useToken) {
+        TvTextField(
+            "Music Assistant access token", accessToken, KeyboardType.Password, ImeAction.Done,
+            onImeAction = {
+                runCatching { connectFocus.requestFocus() }
+                connect()
+            },
+            masked = !showPassword,
+            focusRequester = tokenFocus,
+            onValueChange = { accessToken = it }
+        )
+    } else {
+        TvTextField(
+            "Username", shownUsername, KeyboardType.Text, ImeAction.Next, onImeAction = nextField,
+            focusRequester = usernameFocus,
+            onValueChange = onUsername
+        )
+        Spacer(Modifier.height(12.dp))
+        // Showing the password changes only how it is drawn. The keyboard is always told this is
+        // a password field, so it never learns the password. Done moves the cursor to Connect,
+        // which closes the keyboard so the status line is visible, and starts the login.
+        TvTextField(
+            "Password", shownPassword, KeyboardType.Password, ImeAction.Done,
+            onImeAction = {
+                runCatching { connectFocus.requestFocus() }
+                connect()
+            },
+            masked = !showPassword,
+            onValueChange = onPassword
+        )
+    }
     Spacer(Modifier.height(8.dp))
-    ShowPasswordToggle(showPassword) { showPassword = !showPassword }
+    ShowPasswordToggle(showPassword, if (useToken) "access token" else "password") {
+        showPassword = !showPassword
+    }
 
     Spacer(Modifier.height(20.dp))
     Button(
@@ -657,7 +694,7 @@ internal fun TvLogo(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ShowPasswordToggle(shown: Boolean, onToggle: () -> Unit) {
+private fun ShowPasswordToggle(shown: Boolean, label: String, onToggle: () -> Unit) {
     Surface(
         onClick = onToggle,
         shape = ClickableSurfaceDefaults.shape(MaterialTheme.shapes.small),
@@ -675,7 +712,7 @@ private fun ShowPasswordToggle(shown: Boolean, onToggle: () -> Unit) {
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                if (shown) "Hide password" else "Show password",
+                if (shown) "Hide $label" else "Show $label",
                 style = MaterialTheme.typography.labelLarge
             )
         }

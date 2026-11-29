@@ -8,8 +8,7 @@
 .externalNativeBuild
 .cxx
 local.properties
-/app/build
-# Ignore every module's build output (app, atv, core, future modules)
+# Ignore every module's build output
 build/
 .kotlin
 
@@ -25,6 +24,8 @@ build/
 !README.md
 !WHATSNEW.md
 !CONTRIBUTING.md
+!/AGENTS.md
+!/steering/**/*.md
 !.github/pull_request_template.md
 !docs/
 !docs/**/*.md

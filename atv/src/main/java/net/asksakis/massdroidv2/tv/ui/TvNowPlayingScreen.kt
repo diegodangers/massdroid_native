@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +64,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -80,6 +82,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.tv.material3.Icon
+import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.FilterChip
 import androidx.tv.material3.IconButton
 import androidx.tv.material3.IconButtonDefaults
 import androidx.tv.material3.MaterialTheme
@@ -89,6 +93,7 @@ import net.asksakis.massdroidv2.domain.model.RepeatMode
 import net.asksakis.massdroidv2.domain.model.skipAvailability
 
 @Composable
+@OptIn(ExperimentalTvMaterial3Api::class)
 fun TvNowPlayingScreen(
     onOpenQueue: () -> Unit = {},
     viewModel: TvNowPlayingViewModel = hiltViewModel(),
@@ -124,8 +129,13 @@ fun TvNowPlayingScreen(
             AboutText.Loading -> Unit
         }
     }
+    val partyMode by viewModel.partyMode.collectAsStateWithLifecycle()
     val coverSize by animateDpAsState(
-        targetValue = if (withAbout) COVER_SIZE_WITH_ABOUT else COVER_SIZE,
+        targetValue = when {
+            partyMode -> 220.dp
+            withAbout -> COVER_SIZE_WITH_ABOUT
+            else -> COVER_SIZE
+        },
         animationSpec = tween(ABOUT_RESIZE_MS, easing = FastOutSlowInEasing),
         label = "cover"
     )
@@ -176,17 +186,19 @@ fun TvNowPlayingScreen(
                 )
             }
             Row(
-                modifier = Modifier.fillMaxSize().padding(64.dp),
+                modifier = Modifier.fillMaxSize().padding(
+                    start = 64.dp, top = 64.dp, bottom = 64.dp,
+                    end = if (partyMode) PARTY_PANEL_WIDTH + 52.dp else 64.dp
+                ),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(48.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (partyMode) 24.dp else 48.dp)
             ) {
-                // The left side shows the cover, or the lyrics in its place when they are on.
                 Crossfade(targetState = lyricsShown, animationSpec = tween(ABOUT_RESIZE_MS), label = "left") { showLyrics ->
                     if (showLyrics) {
                         LyricsPanel(
                             lyrics = lyrics,
                             elapsed = elapsed,
-                            modifier = Modifier.width(COVER_SIZE).fillMaxHeight()
+                            modifier = Modifier.width(if (partyMode) 220.dp else COVER_SIZE).fillMaxHeight()
                         )
                     } else {
                     // The cover, with a few words about the album, or the artist, rolling slowly under
@@ -204,7 +216,7 @@ fun TvNowPlayingScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         AnimatedVisibility(
-                            visible = withAbout,
+                            visible = withAbout && !partyMode,
                             enter = expandVertically(tween(ABOUT_RESIZE_MS, easing = FastOutSlowInEasing)) +
                                 fadeIn(tween(ABOUT_RESIZE_MS)),
                             exit = shrinkVertically(tween(ABOUT_RESIZE_MS, easing = FastOutSlowInEasing)) +
@@ -298,7 +310,9 @@ fun TvNowPlayingScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         TransportIcon(Icons.Filled.ThumbDown, "Not for me") { viewModel.dislikeCurrentTrack() }
-                        TransportIcon(Icons.Filled.MusicNote, "Lyrics", active = lyricsShown) { viewModel.toggleLyrics() }
+                        TransportIcon(
+                            Icons.Filled.MusicNote, "Lyrics", active = lyricsShown
+                        ) { viewModel.toggleLyrics() }
                         if (volumeShown) {
                             // A thin rule between the track's actions and the player's volume.
                             Box(
@@ -357,6 +371,22 @@ fun TvNowPlayingScreen(
                 IconButton(onClick = openOptions, modifier = Modifier.pointerClick(onClick = openOptions)) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Audio options")
                 }
+                Column(
+                    modifier = Modifier.width(if (partyMode) PARTY_PANEL_WIDTH else 130.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    val togglePartyMode = viewModel::togglePartyMode
+                    FilterChip(
+                        selected = partyMode,
+                        onClick = togglePartyMode,
+                        modifier = Modifier.pointerClick(onClick = togglePartyMode)
+                    ) { Text("Party Mode") }
+                    if (partyMode) {
+                        val invite by viewModel.partyInvite.collectAsStateWithLifecycle()
+                        TvPartyInvitePanel(invite)
+                    }
+                }
             }
         }
     }
@@ -369,6 +399,33 @@ fun TvNowPlayingScreen(
             onChange = settingsViewModel::setOutputDelay,
             onDismiss = { showOptions = false }
         )
+    }
+}
+
+@Composable
+private fun TvPartyInvitePanel(invite: TvPartyInvite) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        when (invite) {
+            TvPartyInvite.Loading -> Text("Loading guest code…")
+            is TvPartyInvite.Message -> Text(invite.text)
+            is TvPartyInvite.Ready -> {
+                key(invite.link.url) {
+                    TvPartyQrCode(
+                        content = invite.link.url,
+                        description = "Music Assistant guest join QR code",
+                        modifier = Modifier.size(PARTY_QR_SIZE).background(Color.White)
+                    )
+                }
+                Text("Scan to request songs")
+                if (invite.link.homeNetworkOnly) {
+                    Text("Connect your phone to this network", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
     }
 }
 
@@ -480,6 +537,8 @@ private fun formatTime(seconds: Double): String {
 }
 
 /** The cover's edge with nothing under it. */
+private val PARTY_PANEL_WIDTH = 200.dp
+private val PARTY_QR_SIZE = 128.dp
 private val COVER_SIZE = 360.dp
 
 /** The cover's edge with the about text under it: 300 + 16 + four lines fill the column. */

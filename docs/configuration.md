@@ -5,8 +5,7 @@
 MassDroid connects to the Music Assistant server itself, not to Home Assistant. Music Assistant
 answers on port 8095 over plain http, unless its settings change that.
 
-1. Open MassDroid. On the first launch the phone shows a welcome screen; tap **Get started**.
-   Later, the same steps are in **Settings > Connection**.
+1. Open MassDroid on the TV. To switch servers later, choose **Change server** in **Settings**.
 2. Choose your server. The list shows the server you used last and the servers found on this
    network. If yours is not listed, choose **Other server** and type its address. The app looks
    for Music Assistant while you type and says what it found. Under the address,
@@ -18,9 +17,9 @@ answers on port 8095 over plain http, unless its settings change that.
    goes back to the list.
 4. Your players will appear on the Home screen.
 
-The phone, the Android TV app and the Android Automotive app sign in in the same two steps and
-find servers on the network the same way. The TV and the car sign in with a username and
-password only.
+To sign in with an access token, create one in Music Assistant under **Settings > Profile >
+Long-lived access tokens**. On the TV sign-in screen, choose **Use access token**, paste the token
+with your phone's remote keyboard, and select **Sign in**.
 
 ### Music Assistant in Home Assistant
 
@@ -33,10 +32,10 @@ Music Assistant address when it finds one.
 The **Sign in with Home Assistant** button appears when Music Assistant is linked to Home Assistant,
 which the add-on always is. After you sign in, Home Assistant sends your browser back to Music
 Assistant's own address, which by default is its address on your home network. This sign-in
-therefore works at home. Before it opens the browser, the app checks that this phone can reach
+therefore works at home. Before it opens the browser, the app checks that the TV can reach
 both addresses in the sign-in link, and when one cannot be reached it says which and does not open
 a page that cannot load. Away from home, sign in once at home (the saved sign-in then keeps
-working), set an External URL in Music Assistant and in Home Assistant that the phone can reach, or
+working), set an External URL in Music Assistant and in Home Assistant that the TV can reach, or
 sign in with a Music Assistant username and password.
 
 ### Music Assistant in Docker
@@ -53,7 +52,7 @@ These ways work:
   the server with port 8095.
 - **A reverse proxy with https** in front of Music Assistant, for example
   `https://music.example.com`. The proxy must pass WebSocket connections on `/ws` and `/sendspin`,
-  because the app and the phone speaker both use them. With https the port is usually 443.
+  because the app uses them for control and Sendspin playback. With https the port is usually 443.
 
 These do not work:
 
@@ -81,7 +80,7 @@ The app uses it for both WebSocket and image connections.
 - **The browser turns `http://` into `https://`.** Some browsers upgrade addresses to https by
   themselves, which Music Assistant does not serve on port 8095. Type the full address with
   `http://`, or try the IP address. The app itself does not do this.
-- **No server under On this network.** The phone must be on the same network as Music
+- **No server under On this network.** The TV must be on the same network as Music
   Assistant, without a guest network or a VPN in between, and the router must pass multicast (mDNS).
   You can always enter the address by hand.
 

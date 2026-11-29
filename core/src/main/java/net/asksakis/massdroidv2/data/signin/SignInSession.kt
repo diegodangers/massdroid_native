@@ -173,12 +173,12 @@ class SignInSession internal constructor(
         }
     }
 
-    /** Signs in to [serverUrl] with a token a Home Assistant sign-in returned. */
-    private fun continueWithToken(serverUrl: String, token: String) {
-        begin(serverUrl, serverId = null) {
+    /** Signs in with an access token, binding it to the checked server when available. */
+    internal fun continueWithToken(serverUrl: String, token: String, serverId: String? = null) {
+        begin(serverUrl, serverId) {
             Credentials(username = "", password = "") {
                 wsClient.clearSavedCredentials()
-                wsClient.connect(serverUrl, token, ConnectOrigin.SIGN_IN)
+                wsClient.connect(serverUrl, token, ConnectOrigin.SIGN_IN, serverId)
             }
         }
     }
