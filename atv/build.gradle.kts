@@ -39,6 +39,11 @@ android {
     }
 
     signingConfigs {
+        providers.environmentVariable("MASSDROID_TV_DEBUG_KEYSTORE").orNull?.let { path ->
+            val ciStore = file(path)
+            require(ciStore.isFile) { "TV debug keystore does not exist: $ciStore" }
+            getByName("debug").storeFile = ciStore
+        }
         create("release") {
             val storeFilePath = localProperties.getProperty("RELEASE_STORE_FILE")
                 ?: System.getenv("RELEASE_STORE_FILE")

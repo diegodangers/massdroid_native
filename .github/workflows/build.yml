@@ -57,18 +57,51 @@ jobs:
       - name: Run unit tests
         run: ./gradlew :core:testDebugUnitTest -PmassdroidBuildRoot=${{ github.workspace }}/build-output --stacktrace
 
-      # results in all CICD builds being signed with the same debug key, to ease installation and testing of the generated APKs
-      # this is not a security issue, as the debug key is not used for release builds and the generated APKs are not intended for distribution
-      - name: Setup custom keystore file
-        run: |
-          mkdir -p $HOME/.android
-          cp ./.ci/debug.keystore $HOME/.android/debug.keystore
-
       - name: Execute APK build
-        run: ./gradlew :atv:assembleGithubDebug -PmassdroidBuildRoot=${{ github.workspace }}/build-output --stacktrace
+        env:
+          MASSDROID_TV_DEBUG_KEYSTORE: ${{ github.workspace }}/.ci/debug.keystore
+        run: |
+          ./gradlew :atv:signingReport :atv:assembleGithubDebug \
+            -PmassdroidBuildRoot="$GITHUB_WORKSPACE/build-output" --stacktrace
+
+      - name: Verify APK and record build evidence
+        id: verify
+        shell: bash
+        env:
+          EXPECTED_SIGNER: a4780ecb7dc1eedf5fe25e5792b377a22a83d8497a4af6e8369b0599f7dd0c85
+          EXPECTED_APP_ID: net.asksakis.massdroidv2.tv.debug
+        run: |
+          set -euo pipefail
+          output="$GITHUB_WORKSPACE/build-output/atv/outputs/apk/github/debug"
+          metadata="$output/output-metadata.json"
+          apk_name=$(jq -er '.elements | select(length == 1) | .[0].outputFile' "$metadata")
+          version_code=$(jq -er '.elements[0].versionCode' "$metadata")
+          version_name=$(jq -er '.elements[0].versionName' "$metadata")
+          apk="$output/$apk_name"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          certs=$("$tools/apksigner" verify --print-certs "$apk")
+          signer=$(sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p' <<< "$certs")
+          if [[ "$signer" != "$EXPECTED_SIGNER" ]]; then
+            printf 'Unexpected APK signer: %s (expected %s)\n' "$signer" "$EXPECTED_SIGNER" >&2
+            exit 1
+          fi
+          badging=$("$tools/aapt" dump badging "$apk")
+          package=$(sed -n '/^package:/p' <<< "$badging")
+          grep -Fq "name='$EXPECTED_APP_ID' versionCode='$version_code' versionName='$version_name'" <<< "$package"
+          sdk=$(grep -E "^(minSdkVersion|sdkVersion):'[0-9]+'$" <<< "$badging")
+          abis=$(grep '^native-code:' <<< "$badging")
+          checksum=$(sha256sum "$apk" | cut -d ' ' -f 1)
+          {
+            printf 'Source commit: %s\n' "$(git rev-parse HEAD)"
+            printf 'Workflow run: %s/%s/actions/runs/%s (attempt %s)\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+            printf 'APK: %s\nAPK SHA-256: %s\nSigner SHA-256: %s\n' "$apk_name" "$checksum" "$signer"
+            printf '%s\n' "$package" "$sdk" "$abis"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          printf 'apk=%s\n' "$apk" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v7
         with:
           name: apk-files
-          path: build-output/atv/outputs/apk/github/debug/*.apk
+          path: ${{ steps.verify.outputs.apk }}
           if-no-files-found: error
