@@ -49,6 +49,11 @@ class TvMiniPlayerViewModel @Inject constructor(
     val localPlayerId: StateFlow<String?> = settingsRepository.sendspinClientId
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    suspend fun setSpeakerMembership(leader: String, speaker: String, add: Boolean) {
+        if (add) playerRepository.setGroupMembers(leader, addIds = listOf(speaker))
+        else playerRepository.setGroupMembers(leader, removeIds = listOf(speaker))
+    }
+
     fun selectPlayer(playerId: String) = playerRepository.selectPlayer(playerId)
 
     /**
