@@ -278,6 +278,7 @@ fun TvMiniPlayer(
             players = players,
             selectedPlayerId = selected?.playerId,
             localPlayerId = localPlayerId,
+            onMembershipChange = viewModel::setSpeakerMembership,
             onSelect = { playerId ->
                 viewModel.selectPlayer(playerId)
                 showPicker = false
@@ -458,15 +459,28 @@ private fun TvPlayerPickerDialog(
     players: List<Player>,
     selectedPlayerId: String?,
     localPlayerId: String?,
+    onMembershipChange: suspend (String, String, Boolean) -> Unit,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var grouping by remember { mutableStateOf(false) }
+    val selected = players.find { it.playerId == selectedPlayerId }
+    val leaderId = selected?.activeGroup ?: selected?.syncedTo ?: selectedPlayerId
+    val leader = players.find { it.playerId == leaderId }
+    if (grouping && leader != null) {
+        GroupSpeakersDialog(leader, players, onMembershipChange) { grouping = false }
+        return
+    }
     val initialFocus = remember { FocusRequester() }
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(16.dp)) {
             Column(modifier = Modifier.padding(20.dp).width(340.dp)) {
                 Text("Players", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(12.dp))
+                if (leader?.available == true) {
+                    androidx.tv.material3.Button(onClick = { grouping = true }) { Text("Group speakers") }
+                    Spacer(Modifier.height(8.dp))
+                }
                 val sortedPlayers = remember(players) { players.sortedBy { it.displayName.lowercase() } }
                 LazyColumn(
                     modifier = Modifier.heightIn(max = 400.dp),
@@ -490,6 +504,64 @@ private fun TvPlayerPickerDialog(
         }
     }
     LaunchedEffect(Unit) { runCatching { initialFocus.requestFocus() } }
+}
+
+@Composable
+private fun GroupSpeakersDialog(
+    leader: Player,
+    players: List<Player>,
+    onChange: suspend (String, String, Boolean) -> Unit,
+    onBack: () -> Unit,
+) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember(leader.playerId) { mutableStateOf<String?>(null) }
+    val members = leader.groupChilds + leader.staticGroupMembers + players.filter {
+        it.syncedTo == leader.playerId || it.activeGroup == leader.playerId
+    }.map { it.playerId }
+    val speakers = players.filter {
+        it.playerId != leader.playerId && (it.playerId in members ||
+            (it.available && it.playerId in leader.canGroupWith))
+    }.sortedBy { it.displayName.lowercase() }
+    Dialog(onDismissRequest = onBack) {
+        Surface(shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(20.dp).width(340.dp)) {
+                Text("Group speakers", style = MaterialTheme.typography.titleMedium)
+                Text("Playing together with ${leader.displayName}")
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (speakers.isEmpty()) Text("No compatible speakers available")
+                LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                    items(speakers, key = { it.playerId }) { speaker ->
+                        val joined = speaker.playerId in members
+                        val fixed = speaker.playerId in leader.staticGroupMembers
+                        val action = if (fixed) "Permanent member" else if (joined) "Remove" else "Add"
+                        androidx.tv.material3.Button(
+                            enabled = !fixed,
+                            onClick = {
+                                if (!busy) {
+                                    busy = true
+                                    error = null
+                                    scope.launch {
+                                        try {
+                                            onChange(leader.playerId, speaker.playerId, !joined)
+                                        } catch (e: kotlinx.coroutines.CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            error = e.message ?: "Could not update group"
+                                        } finally {
+                                            busy = false
+                                        }
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        ) { Text("$action · ${speaker.displayName}") }
+                    }
+                }
+                androidx.tv.material3.Button(onClick = onBack) { Text("Done") }
+            }
+        }
+    }
 }
 
 @Composable
