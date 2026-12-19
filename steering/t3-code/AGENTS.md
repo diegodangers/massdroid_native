@@ -1,40 +1,40 @@
 # T3 Code cross-model delegation
 
-Use these rules when running inside T3 Code with `delegate_task` available. They let a primary agent delegate specialized subtasks—such as capturing and inspecting a TV screenshot, triaging huge logs, debugging stubborn native issues, or running an independent cross-lab PR review—to the best model for that step.
+## Check the model before substantive work
 
-## Core workflow
+Honor the user's choice of model, settings and checkout. Otherwise, use the [routing table](model-routing.md#tasks-and-starting-effort) for the main deliverable and any specialized subtasks. Reassess when the deliverable changes.
 
-1. Call `orchestrator_capabilities` once per thread before the first `delegate_task` call to verify which providers (`codex`, `antigravity`) and models are active.
-2. Pick the narrowest matching row in the routing table below and pass exact `providerInstanceId`, `model`, and `options` keys (note: Codex uses `reasoningEffort`; Antigravity uses `thought_level`).
-3. Make every `task` prompt self-contained: delegated children start with **no parent conversation history**, so include exact file paths, commands, constraints, and the exact output format you want back.
+- **Existing thread.** For routine edits, short follow-ups or uncertain choices, keep the model that has the context. If another model is clearly more suitable and the active harness permits delegation, delegate the work. If you need separate authorization, explain which model you recommend and why.
+- **New thread.** Only start a new thread at the user's request. Check the provider, model and options against the live catalog. Specify each value explicitly.
+- **Unavailable route.** Report the missing provider, model, setting or delegation path. Use only a fallback the user has approved. Continue any independent work that can proceed in the current thread.
 
-## Task-to-model routing table
+Prefer Gemini for UI design and implementation. Prefer GPT for screenshot capture, visual inspection and GUI operation under the user's higher GPT usage allowance. A request to diagnose a playback failure belongs on the diagnosis route even if the report includes a screenshot.
 
-| Subtask | `providerInstanceId` | `model` | `options` | `isolation` |
-|---|---|---|---|---|
-| Screenshot capture + visual/UI inspection (TV screen via ADB, browser preview, Selenium/DOM checks) | `codex` | `gpt-6.1-terra` | `{"reasoningEffort":"medium"}` | `shared` |
-| Raw `adb logcat`, large JSON/DBC/CSV/trace triage (keeps parent context clean) | `antigravity` | `gemini-3.8-flash` | `{"thought_level":"low"}` | `shared` |
-| Stubborn native, LibVLC, audio/visualizer FPS, timing, firmware, or protocol root-cause debugging | `codex` | `gpt-6.2-astra` | `{"reasoningEffort":"high"}` | `shared` |
-| Cross-lab PR / diff review for code written by GPT or Gemini | `antigravity` | `claude-opus-5-5` | `{"thought_level":"high"}` | `shared` |
-| Cross-lab PR / diff review for code written by Claude | `codex` | `gpt-6.2-astra` | `{"reasoningEffort":"high"}` | `shared` |
-| Security, keystore/signing, auth/RBAC, or high-risk migration audit | `antigravity` | `gemini-4-carbon` | `{"thought_level":"high"}` | `shared` |
-| UI / Jetpack Compose / CSS styling pass | `antigravity` | `claude-sonnet-5-5` | `{"thought_level":"medium"}` | `shared` |
+## Delegation workflow
+
+1. Follow the active harness's rules for native delegation and T3 `delegate_task`. Before the first T3 delegation or when validating a user-requested new thread, call `orchestrator_capabilities`. Reuse the result in this thread unless the harness calls for a refresh. Routine in-thread work and native delegation need no T3 catalog call.
+2. Check that the provider can run the task and that the model supports the selected options. For `delegate_task`, set `target.providerInstanceId`, `target.model` and [provider-specific options](model-routing.md#apply-the-route) in `target.options`. Keep `task`, `mode` and `isolation` at the top level.
+3. Write a self-contained brief. T3 delegates start without the parent conversation. Include the objective, relevant evidence, file paths, commands, allowed edits, workspace and external action limits, and expected result. A child must do its own work unless the user explicitly requests nested delegation and the harness permits it.
+4. Use `shared` for reviews, log triage and captures that need the current workspace. Use `worktree` for a separate checkout. The parent verifies the result and answers the user.
 
 ## Screenshot and artifact handoff
 
-Delegated child results return as text summaries, not inline image attachments. When delegating a screenshot or visual check:
-- Use `isolation: "shared"` so both parent and child see the same workspace.
-- Instruct the child to save the capture under `.artifacts/` (or another gitignored path, e.g. `.artifacts/screen-<timestamp>.png`) and never commit it.
-- Ask the child to return **both** the exact saved file path and concise visual findings (layout clipping, focus rings, contrast, error dialogs) so the parent can act immediately or inspect the file itself if needed.
+T3 delegates return text summaries. For a shared visual check, ask the child to save the capture in a location that Git ignores. An example is `.artifacts/screen-<timestamp>.png`. Do not commit the capture. Ask for the exact path and observed behavior, including any clipping, missing focus indicators, contrast issues or error dialogs.
 
-## Guardrails
+## Model and usage limits
 
-- **Do not over-delegate.** Handle small edits, single-file checks, and routine shell commands yourself. Spawning a child thread adds latency and drops conversation context.
-- **No nested delegation.** A delegated child must complete its assigned task directly and must not spawn further subagents unless explicitly requested by the user.
-- **Use `isolation: "worktree"` only for independent parallel code branches.** Keep `isolation: "shared"` for read-only reviews, screenshot pulls, and log triage.
-- **Avoid legacy and quota-heavy defaults.** Do not target `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6-sol`, `gpt-5.6-*`, or `gpt-oss-120b-medium`. Do not set Codex `reasoningEffort: "ultra"` or `serviceTier: "priority"` on delegated tasks unless the user explicitly asks.
-- **Fail gracefully outside T3 Code.** If `delegate_task` is absent or the target provider/model is disabled, complete the step directly instead of failing or switching providers unasked.
+Use the model IDs in the routing table. Do not substitute an older model just because it still appears in the catalog. Do not route work to `claude-fable-5-2`. The catalog lists it under `claudeAgent`, but this account has no API credits for it.
+
+For Codex, set `serviceTier` to `default`. Specify the listed `reasoningEffort` to prevent a delegate from inheriting a higher setting.
+
+For [Blender work](https://github.com/diegodangers/steering-files/blob/HEAD/blender/AGENTS.md#choose-reasoning-effort), start at `xhigh` unless a more specific task applies. Use `ultra` for engineering-accurate Blender models and [CARLA asset generation and substantial revisions](https://github.com/diegodangers/steering-files/blob/HEAD/carla-models/AGENTS.md). Reserve `ultra` on other tasks, `persistent` effort and `priority` service for explicit user requests.
+
+## Gemini text-to-speech
+
+For narration, call the Gemini API directly. Before you call the API, read [gemini-tts.md](gemini-tts.md). It covers the API key, model IDs and rate limits.
 
 ## Supporting documents
 
-- [model-routing.md](model-routing.md) — Detailed rationale, escalation ladders, thinking-level guidelines, and example `delegate_task` payloads.
+- [model-routing.md](model-routing.md) covers task defaults, evidence to return, effort settings and example targets.
+- [gemini-tts.md](gemini-tts.md) covers narration through the Gemini API, key handling, model IDs and rate limits.
+- For technical documentation, use the [technical writing policy](../technical-writing/AGENTS.md).

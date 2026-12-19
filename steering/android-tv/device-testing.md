@@ -4,25 +4,25 @@ Read this document before conducting any TV build test or release smoke test.
 
 ## 1. Device matrix
 
-Each app repository must declare its own supported matrix. As a minimum, test against:
+Use the project's supported matrix for release candidates. The following slots are a starting point. For a routine change, use the designated TV and cover the affected flows.
 
 | Slot | Description |
 |---|---|
 | Oldest supported | Physical device or emulator at the app's `minSdkVersion` |
 | Current Android TV | Physical device at a recent stable Android TV / Google TV release |
 | Low-memory physical | Physical TV or streaming device with ≤ 2 GB RAM |
-| Emulator (quick checks) | Android TV AVD for fast iteration; not a substitute for physical-device sign-off |
+| Emulator (quick checks) | Android TV AVD for fast iteration. It is not a substitute for physical-device sign-off |
 
-Add rows for 32-bit or 64-bit-specific devices when the app bundles native libraries. Record the actual device model, Android version, and architecture for each test run.
+If the app bundles native libraries, add rows for 32-bit or 64-bit devices as applicable. Record the actual device model, Android version, and architecture for each test run.
 
 ## 2. Remote-navigation regression checklist
 
-All core functions must work with a physical remote (five-way D-pad + Back). Screenshots are not proof of navigation; run through the checklist on the device with the remote.
+All core functions must work with a physical remote (five-way D-pad + Back). Screenshots are not proof of navigation. Run through the checklist on the device with the remote.
 
 **Focus basics**
-- [ ] Every screen has a sensible initial focused element when first opened.
-- [ ] Focus is restored to the previously focused item when returning from a details screen.
-- [ ] Focus is restored when dismissing a dialog or overlay.
+- [ ] When a screen opens, focus starts on an appropriate control.
+- [ ] When the user returns from details, the app restores focus to the previous item.
+- [ ] When the user dismisses a dialog or overlay, the app restores focus.
 - [ ] No focus trap in scrolling lists, grids, or carousels.
 - [ ] Clear visual distinction between focused, selected, and disabled states.
 - [ ] All interactive elements have an accessible label (content description) for icon-only controls.
@@ -34,9 +34,9 @@ All core functions must work with a physical remote (five-way D-pad + Back). Scr
 - [ ] Returning from a detail screen restores both the focused item and the scroll position.
 
 **Dialog, player, and keyboard**
-- [ ] Focus enters and leaves dialogs correctly; backdrop is not focusable.
-- [ ] Player controls receive focus on D-pad press; overlay dismisses cleanly.
-- [ ] On-screen keyboard is fully navigable; focus returns to the triggering field on dismiss.
+- [ ] Focus enters and leaves dialogs correctly. The backdrop is not focusable.
+- [ ] Player controls receive focus on D-pad press. The overlay dismisses cleanly.
+- [ ] On-screen keyboard is fully navigable. Focus returns to the triggering field on dismiss.
 - [ ] Back during a loading state, an error screen, or with an overlay open behaves correctly.
 
 **Back stack**
@@ -45,81 +45,89 @@ All core functions must work with a physical remote (five-way D-pad + Back). Scr
 - [ ] Back does not navigate to an unexpected screen after process recreation.
 
 **Completeness**
-- [ ] All core user flows are completable using only the D-pad and Back (no touch, mouse, or Menu button required).
+- [ ] Users can complete all core tasks with only the D-pad and Back (no touch, mouse or Menu button).
 
-For critical paths, automate D-pad navigation tests where practical and run them on every release candidate.
+Where practical, automate D-pad navigation tests for critical paths. Run these tests on every release candidate.
 
 ## 3. Lifecycle and playback acceptance criteria
 
-Test these scenarios explicitly. For each, record pass/fail and the device/version.
+Test the applicable scenarios for the change or release. For each, record pass/fail and the device/version.
 
 **App lifecycle**
-- [ ] Home → return: app resumes to the same screen and content position.
-- [ ] Standby → wake: app recovers without a crash or forced restart.
-- [ ] Process death → relaunch: app restores state correctly or starts cleanly from the launcher.
-- [ ] Back to background and return during active playback: audio and video state is consistent.
+- [ ] After the user returns from Home, the app resumes at the same screen and content position.
+- [ ] After wake from standby, the app recovers without a crash or forced restart.
+- [ ] After process death and relaunch, the app restores state or starts cleanly from the launcher.
+- [ ] When the app returns from the background during playback, the audio and video states remain consistent.
 
 **Audio and playback**
-- [ ] Audio-focus loss (phone call, notification) pauses or ducks playback; focus regained resumes correctly.
-- [ ] Output-device change (HDMI ARC switch, Bluetooth connect/disconnect) handles gracefully.
-- [ ] Remote play/pause and seek events are not duplicated or dropped.
-- [ ] Network interruption during playback: buffering indicator shown, retry attempted, app does not crash.
-- [ ] Buffering recovery: playback resumes from the correct position without restarting.
+- [ ] Audio-focus loss (phone call, notification) pauses or ducks playback. Playback resumes correctly when focus returns.
+- [ ] After an output change (HDMI ARC switch or Bluetooth connection or disconnection), verify the expected audio behavior.
+- [ ] The app processes each remote play, pause or seek event exactly once.
+- [ ] If the network fails during playback, the app shows a buffering indicator. The app retries without a crash.
+- [ ] After buffering, playback resumes at the correct position without a restart.
 - [ ] Subtitle/audio-track selection persists across seeks and returns from background.
-- [ ] Preferred subtitle/audio-track restored on next launch where the app supports it.
+- [ ] Where supported, the app restores the preferred subtitle and audio track at the next launch.
 - [ ] Unsupported or unavailable media shows an actionable error (not a silent failure or crash).
 
 **Ambient Mode**
-- [ ] Ambient Mode (screensaver) is blocked during active video playback.
-- [ ] Ambient Mode is not blocked indefinitely while the app is idle.
+- [ ] During active video playback, the app blocks Ambient Mode (screensaver).
+- [ ] While idle, the app does not block Ambient Mode indefinitely.
 
-**Conditional — test only if the app supports the feature:**
-- [ ] DRM-protected content: license acquisition and playback verified end-to-end.
-- [ ] Live streams: seek-to-live, live edge, and restart-from-beginning where supported.
-- [ ] HDR: HDR mode engaged on a compatible display; correct HDR metadata set.
-- [ ] Surround sound: passthrough or decoded audio verified on a surround-capable output.
-- [ ] Frame-rate switching: display switches to match content frame rate on compatible hardware.
+**Test only the features that the app supports.**
+- [ ] For DRM-protected content, the app acquires a license and plays the content end to end.
+- [ ] For live streams, verify live edge, seek-to-live and restart-from-beginning where supported.
+- [ ] On a compatible display, verify HDR mode and the correct HDR metadata.
+- [ ] On a surround-capable output, verify passthrough or decoded surround sound.
+- [ ] On compatible hardware, the display switches to the content frame rate.
 
 ## 4. Performance gate
 
-Test performance on the **optimized/release build** (or at minimum `minifyEnabled true`). Debug builds are not representative of release performance.
+If the change affects performance or a project release gate requires measurement, measure performance. Use an optimized release or release-like build. Record the device and build.
 
 | Metric | Measurement method | Project target |
 |---|---|---|
-| Cold start to interactive | `adb shell am start -W` | Define per project |
-| Browse responsiveness | Manual: scroll through a full content row | No visible jank at 60 fps |
-| Image loading memory | Android Profiler: heap during heavy browse | No OOM; no progressive regression |
+| Cold start | Measure time to full display using `reportFullyDrawn()` when the app signals readiness. Otherwise report time to initial display. | Define per project |
+| Browse responsiveness | Capture frame timings for a defined scroll interaction. Record manual observations separately. | Define per project |
+| Image loading memory | Android Profiler: heap during heavy browse | No OOM and no progressive regression |
 | Playback stability | 10-minute playback: frame drops, rebuffers | Define per project |
 
-Replace "Define per project" with an actual number in the app repository's `AGENTS.md` or build documentation.
+Set numeric targets in the app repository when defining a performance gate. [Android startup timing](https://developer.android.com/topic/performance/issues/launch-time)
 
 ## 5. Google Play submission checks
 
-Review these before submitting to Google Play. Keep the list dated; policy changes frequently.
+Review these before submitting to Google Play. Keep the list dated. Policy changes frequently.
 
-**As of 2025 — verify against [current TV app quality](https://developer.android.com/develop/adaptive-apps/quality-guidelines/tv-app-quality) before every submission:**
-- `minSdkVersion` ≤ 31.
+**Last checked November 29, 2026.** Before each submission, check the [official TV quality criteria](https://developer.android.com/develop/adaptive-apps/quality-guidelines/tv-app-quality). Record the date in the handoff.
+
+- TV-PS: `minSdkVersion` ≤ 31.
 - Distributed as Android App Bundle (`.aab`), not APK.
-- Both 32-bit (`armeabi-v7a` or `x86`) and 64-bit (`arm64-v8a` or `x86_64`) architectures included where native libraries are present.
-- 16 KB memory page-size compliance required from August 1, 2026 for apps with native libraries.
+- TV-G6: from August 1, 2026, support both 32-bit and 64-bit architectures and comply with 16 KB page-size requirements. Verify applicable native libraries and SDKs.
 - TV launcher activity declared with `LEANBACK_LAUNCHER` intent filter.
 - `android.hardware.touchscreen` declared as `required="false"`.
 - TV banner provided (`android:banner` attribute).
 - Required listing assets uploaded (TV screenshots, feature graphic).
 
-For native libraries and bundled SDKs, explicitly verify architecture and page-size compliance. Do not assume a third-party SDK complies; check its release notes or contact the vendor.
+For native libraries and bundled SDKs, explicitly verify architecture and page-size compliance. Do not assume a third-party SDK complies. Check its release notes or contact the vendor.
 
-## 6. Deployment preflight and installation routes
+## 6. Local ADB installation and deployment fallbacks
 
-Prefer direct TV SSH (Termux or another approved environment) with authorized local ADB; use an interactive Android package installer only with user confirmation, and retain Home Assistant/external ADB as fallback. SSH access alone does not grant package installation privileges. Confirm authorization, SSH host identity, device identity, Android version, architecture, storage, tools, and actual debugging endpoint before installation. Keep hosts, credentials and pairing codes outside source control.
+Confirm installation is authorized under [AGENTS.md](AGENTS.md#authorize-and-sequence-app-changes) before deploying.
 
-Verify the intended workflow, source commit, immutable APK publication URL, file SHA-256, package ID, version and signer before installation. Trusted CI or a trusted SDK host may verify package and signer; the deployment host must match the trusted file checksum. Preserve the installed package ID and original signing key; use in-place replacement only. Stop on checksum, signature, package or version incompatibility; never uninstall, clear data, force downgrade or weaken security as a workaround. Fall back only for connectivity, tool or permission limitations. Report installation, launch and data retention separately.
+1. Identify the designated TV. Run `adb devices -l` on the development machine. If the target is unclear, ask the user to choose a TV at the beginning of the chat.
 
-### Direct TV SSH (preferred)
+   For network ADB, use the TV's configured endpoint with `adb connect TV_HOST:ADB_PORT`. If wireless debugging requires pairing, use the pairing endpoint on the TV. After pairing, connect to the separate debugging endpoint. Keep endpoints and pairing codes out of source control.
+2. Confirm with `adb -s TV_SERIAL get-state` that the selected TV is online and authorized. Use `adb -s TV_SERIAL shell getprop` to verify its model, SDK level and supported ABIs. Check available space with `adb -s TV_SERIAL shell df -h /data`. Use the serial reported by `adb devices -l` for every device command.
+3. Use the intended locally built APK or a verified trusted CI APK of the same changes. Verify its package, version, signer, SDK and ABI compatibility using [build-and-signing.md](build-and-signing.md). For upgrades, check the installed package, version and signer before installing.
+4. Run `adb -s TV_SERIAL install -r APK_PATH` with the verified APK. If the project produces split APKs, use its documented procedure to install the compatible split set on the same serial. On installation failure, report the error and follow the recovery rules in [AGENTS.md](AGENTS.md).
+5. Inspect `adb -s TV_SERIAL shell dumpsys package APP_ID` to verify the installed version. Launch the TV launcher activity. Check for startup errors. Run the applicable smoke tests. For an upgrade, verify retained app data where applicable.
 
-Connect using `ssh -p SSH_PORT TV_USER@TV_HOST` with the configured private connection details. Termux commonly uses 8022; verify rather than assume.
+If the development machine cannot use direct ADB, use the procedures below. For a published APK, confirm the intended workflow, commit, immutable publication URL, and trusted checksum before installing. For a locally built APK transferred to another host, verify its checksum after transfer before installation. Preserve the installed package ID and signer. If either is incompatible, stop.
 
-Run read-only preflight:
+### Direct TV SSH fallback
+
+Connect using `ssh -p SSH_PORT TV_USER@TV_HOST` with the configured private connection details. Termux commonly uses 8022. Verify the configured port.
+
+Run these read-only checks.
 
 ```sh
 id
@@ -144,7 +152,7 @@ curl -fL --retry 3 "$APK_URL" -o "$APK" &&
 printf '%s  %s\n' "$APK_SHA256" "$APK" | sha256sum -c -
 ```
 
-Stop on failure. If local ADB is available, use the confirmed local endpoint (pair with approval if required; do not assume port 5555):
+Stop on failure. If local ADB is available, use the confirmed local endpoint. If pairing requires approval, obtain approval before pairing. Do not assume port 5555.
 
 ```sh
 TV_ADB='127.0.0.1:ADB_PORT'
@@ -155,7 +163,7 @@ adb -s "$TV_ADB" shell id &&
 adb -s "$TV_ADB" shell pm path "$APP_ID"
 ```
 
-After confirming target identity, permissions and artifact compatibility:
+After you confirm target identity, permissions and artifact compatibility, install the APK. Check the installed version.
 
 ```sh
 adb -s "$TV_ADB" install -r "$APK" &&
@@ -163,11 +171,11 @@ adb -s "$TV_ADB" shell dumpsys package "$APP_ID" |
 grep -E 'versionCode=|versionName=|lastUpdateTime='
 ```
 
-Alternatively, if supported, open the verified APK with `termux-open --content-type application/vnd.android.package-archive "$APK"`. Obtain approval before changing Install unknown apps permissions and require on-screen confirmation. Opening the installer is not proof of installation.
+Alternatively, if supported, open the verified APK with `termux-open --content-type application/vnd.android.package-archive "$APK"`. Before you change Install unknown apps permissions, obtain approval. Require on-screen confirmation. Opening the installer is not proof of installation.
 
 ### Home Assistant SSH fallback
 
-Use the same verified APK and checksum from an authorized Home Assistant shell with ADB:
+From an authorized Home Assistant shell with ADB, use the same verified APK and checksum.
 
 ```sh
 APK_URL='PINNED_APK_URL'
@@ -182,4 +190,4 @@ adb connect "$TV_ADB" &&
 adb -s "$TV_ADB" install -r "$APK"
 ```
 
-Confirm target identity before replacement. Verify installed version, launch, navigation, playback and retained data. Remove temporary APKs after verification. Report exact errors and unperformed checks; never use fallback to bypass artifact or signing failures.
+Confirm target identity before replacement. Verify installed version, launch, navigation, playback and retained data. Remove temporary APKs after verification. Report exact errors and unperformed checks. Never use a fallback to bypass artifact or signing failures.
