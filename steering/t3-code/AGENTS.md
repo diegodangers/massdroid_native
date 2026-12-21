@@ -17,17 +17,33 @@ Prefer Gemini for UI design and implementation. Prefer GPT for screenshot captur
 3. Write a self-contained brief. T3 delegates start without the parent conversation. Include the objective, relevant evidence, file paths, commands, allowed edits, workspace and external action limits, and expected result. A child must do its own work unless the user explicitly requests nested delegation and the harness permits it.
 4. Use `shared` for reviews, log triage and captures that need the current workspace. Use `worktree` for a separate checkout. The parent verifies the result and answers the user.
 
+### Responsibilities for each job
+
+Apply the [shared context rules](https://github.com/diegodangers/steering-files/blob/e91c7451b7d272e1dcf7199ac7f63ea7c16b69fd/README.md#manage-context-in-every-task) to every model.
+
+- **Lead agent.** Give the delegate the revision, relevant symbols, exact test commands, known results and acceptance criteria. Identify the files it can edit. Give absolute paths for local evidence outside its checkout. Flag uncommitted or ignored files that a new worktree will lack. Confirm the delegate can access the evidence.
+- **Delegate.** Use the supplied paths first. Keep searches narrow and limit output. Report missing inputs before widening a search beyond the assigned workspace. Return the revision or diff, checks, evidence paths, open risks and next check.
+- **Reviewer.** Inspect the specified diff and check the failure cases independently. Cite the location and trigger for each finding. State the verdict and any missing verification.
+- **Lead agent at completion.** Check the actual output and verification results before accepting the work. If a run ends early, pass its checkpoint and remaining work to the next authorized attempt. Keep the original attempt in the usage report. Use available provider counters for the relevant job only. If a count is missing, label the sum as partial.
+
+Each delegate and reviewer reports the provider-measured token total and its source, or `unavailable`.
+Count each attempt to complete the same deliverable as a run of that job. List each review and recheck separately.
+Include the relevant role instructions in each brief. A delegate can receive a different set of startup instructions from the parent.
+
 ## Screenshot and artifact handoff
 
 T3 delegates return text summaries. For a shared visual check, ask the child to save the capture in a location that Git ignores. An example is `.artifacts/screen-<timestamp>.png`. Do not commit the capture. Ask for the exact path and observed behavior, including any clipping, missing focus indicators, contrast issues or error dialogs.
 
 ## Model and usage limits
 
+For OpenRouter, follow [cost and model selection](openrouter.md). Prefer correctness over speed.
+Use `:floor` for supported paid models. Keep free-only requests free. Preserve the requested model, capabilities and independent review.
+
 Use the model IDs in the routing table. Do not substitute an older model just because it still appears in the catalog. Do not route work to `claude-fable-5-2`. The catalog lists it under `claudeAgent`, but this account has no API credits for it.
 
 For Codex, set `serviceTier` to `default`. Specify the listed `reasoningEffort` to prevent a delegate from inheriting a higher setting.
 
-For [Blender work](https://github.com/diegodangers/steering-files/blob/HEAD/blender/AGENTS.md#choose-reasoning-effort), start at `xhigh` unless a more specific task applies. Use `ultra` for engineering-accurate Blender models and [CARLA asset generation and substantial revisions](https://github.com/diegodangers/steering-files/blob/HEAD/carla-models/AGENTS.md). Reserve `ultra` on other tasks, `persistent` effort and `priority` service for explicit user requests.
+For [Blender work](https://github.com/diegodangers/steering-files/blob/e91c7451b7d272e1dcf7199ac7f63ea7c16b69fd/blender/AGENTS.md#choose-reasoning-effort), start at `xhigh` unless a more specific task applies. Use `ultra` for engineering-accurate Blender models and [CARLA asset generation and substantial revisions](https://github.com/diegodangers/steering-files/blob/e91c7451b7d272e1dcf7199ac7f63ea7c16b69fd/carla-models/AGENTS.md). Reserve `ultra` on other tasks, `persistent` effort and `priority` service for explicit user requests.
 
 ## Gemini text-to-speech
 
